@@ -14,11 +14,12 @@ import {
 
 const GAME_URL = 'https://web.nfsmwo.com/';
 const STEPS = ['step1', 'step2', 'step3', 'step4'];
-const OPTIONS = ['optionCash', 'optionBounty', 'optionRank', 'optionCompleteRank', 'optionParts', 'optionQuickRaces', 'optionMax', 'optionCopy'];
+const OPTIONS = ['optionCash', 'optionBounty', 'optionRank', 'optionCompleteRank', 'optionParts', 'optionQuickRaces', 'optionCars', 'optionMax', 'optionCopy'];
 const NOTES = ['noteFinal', 'noteCompletion', 'noteRunning', 'noteAccount', 'noteOnline', 'noteBackup', 'noteRestore'];
 const RANKS = [...RIVALS].reverse();
+const CAR_GROUPS = { rivals: 'carsRivals', blackEdition: 'carsBlackEdition', bonus: 'carsBonus', special: 'carsSpecial' };
 
-const t = (key) => chrome.i18n.getMessage(key);
+const t = (key, ...substitutions) => chrome.i18n.getMessage(key, substitutions.map(String));
 const formatNumber = new Intl.NumberFormat(t('locale')).format;
 const inRange = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
 
@@ -26,12 +27,16 @@ const state = ref('loading'); // loading | noTab | error | ready
 const gameTabId = ref(null);
 const profiles = ref([]);
 const selectedName = ref('');
-const form = reactive({ cash: '', bounty: '', rank: '', completeRank: false, unlockParts: false, unlockQuickRaces: false });
+const form = reactive({ cash: '', bounty: '', rank: '', completeRank: false, unlockParts: false, unlockQuickRaces: false, cars: [] });
 const newAlias = ref('');
 const busy = ref(false);
 const message = ref({ text: '', error: false });
 
 const profile = computed(() => profiles.value.find((p) => p.name === selectedName.value));
+const carGroups = computed(() => Object.entries(CAR_GROUPS)
+  .map(([group, label]) => ({ group, label, cars: (profile.value?.bonusCars ?? []).filter((car) => car.group === group) }))
+  .filter((g) => g.cars.length));
+const garageFull = computed(() => form.cars.length >= profile.value.freeGarageSlots);
 const rankLabel = (rank) => {
   const rival = RIVALS.find((r) => r.rank === rank);
   return rival ? `#${rank} ${rival.name}` : t('prologue');
@@ -53,6 +58,9 @@ function toProfile(name, bytes) {
       canChangeRank: game.canChangeRank,
       partsUnlocked: game.partsUnlocked,
       quickRacesUnlocked: game.quickRacesUnlocked,
+      canAddCars: game.canAddCars,
+      freeGarageSlots: game.freeGarageSlots,
+      bonusCars: game.bonusCars(),
     });
   }
   return entry;
@@ -67,6 +75,7 @@ function resetForm() {
     completeRank: false,
     unlockParts: Boolean(p?.partsUnlocked),
     unlockQuickRaces: Boolean(p?.quickRacesUnlocked),
+    cars: [],
   });
 }
 
@@ -165,6 +174,9 @@ async function save() {
   }
   if (form.unlockQuickRaces) {
     game.unlockAllQuickRaces();
+  }
+  for (const preset of form.cars) {
+    game.addBonusCar(preset);
   }
   await writeProfile(game.toBytes(), 'saved');
 }
@@ -306,6 +318,32 @@ onMounted(() => {
               {{ t('unlockQuickRaces') }}
             </label>
           </div>
+
+          <details class="cars">
+            <summary>
+              {{ t('carsTitle') }}
+              <span v-if="form.cars.length" class="muted">· {{ t('carsSelected', form.cars.length) }}</span>
+            </summary>
+            <p v-if="!profile.canAddCars" class="hint">{{ t('carsLocked') }}</p>
+            <p v-else-if="!profile.freeGarageSlots" class="hint">{{ t('carsFull') }}</p>
+            <template v-else>
+              <p class="muted">{{ t('carsIntro', profile.freeGarageSlots) }}</p>
+              <div v-for="g in carGroups" :key="g.group">
+                <h4>{{ t(g.label) }}</h4>
+                <div class="checks car-list">
+                  <label v-for="car in g.cars" :key="car.preset">
+                    <input
+                      v-model="form.cars"
+                      type="checkbox"
+                      :value="car.preset"
+                      :disabled="busy || (garageFull && !form.cars.includes(car.preset))"
+                    >
+                    {{ car.name }}
+                  </label>
+                </div>
+              </div>
+            </template>
+          </details>
         </template>
 
         <div class="actions">
@@ -500,6 +538,32 @@ section {
 .checks input {
   margin-top: 4px;
   accent-color: var(--accent);
+}
+
+.cars {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.cars summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.cars h4 {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+
+.cars .hint {
+  margin: 8px 0 0;
+}
+
+.car-list {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  margin-top: 8px;
 }
 
 .actions,

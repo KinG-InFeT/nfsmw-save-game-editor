@@ -1,4 +1,4 @@
-// Career data of an NFS: Most Wanted (2005) PC save: alias, cash, bounty, Blacklist rank, races and shop unlocks.
+// Career data of an NFS: Most Wanted (2005) PC save: alias, cash, bounty, Blacklist rank, races, shop unlocks and garage.
 // Offsets and rules ported from eatincrispies/MW-Save-Editor (MIT License, see THIRD_PARTY_NOTICES.txt).
 import { seal } from './format.js';
 import { RACE_BY_HASH, RANK_WIN_RACES } from './races.js';
@@ -10,23 +10,43 @@ export const FIRST_RANK = 1;
 const LAST_RANK = 15;
 export const FINAL_RIVAL_BOUNTY = 10_000_000;
 
-// Rank -> rival and the race wins that rank needs before the rival can be challenged.
+// Rank -> rival, the race wins that rank needs before the rival can be challenged, and the rival's car (its preset record).
 export const RIVALS = [
-  { rank: 1, name: 'Razor', wins: 9 },
-  { rank: 2, name: 'Ronnie', wins: 8 },
-  { rank: 3, name: 'Bull', wins: 8 },
-  { rank: 4, name: 'Ming', wins: 7 },
-  { rank: 5, name: 'Webster', wins: 7 },
-  { rank: 6, name: 'JV', wins: 7 },
-  { rank: 7, name: 'Kaze', wins: 7 },
-  { rank: 8, name: 'Jewels', wins: 5 },
-  { rank: 9, name: 'Earl', wins: 5 },
-  { rank: 10, name: 'Baron', wins: 5 },
-  { rank: 11, name: 'Big Lou', wins: 5 },
-  { rank: 12, name: 'Izzy', wins: 4 },
-  { rank: 13, name: 'Vic', wins: 4 },
-  { rank: 14, name: 'Taz', wins: 4 },
-  { rank: 15, name: 'Sonny', wins: 3 },
+  { rank: 1, name: 'Razor', wins: 9, car: 'BMW M3 GTR', preset: 'E3_DEMO_BMW' },
+  { rank: 2, name: 'Ronnie', wins: 8, car: 'Aston Martin DB9', preset: 'BL3' },
+  { rank: 3, name: 'Bull', wins: 8, car: 'Mercedes-Benz SLR McLaren', preset: 'BL2' },
+  { rank: 4, name: 'Ming', wins: 7, car: 'Lamborghini Gallardo', preset: 'BL6' },
+  { rank: 5, name: 'Webster', wins: 7, car: 'Chevrolet Corvette C6', preset: 'BL5' },
+  { rank: 6, name: 'JV', wins: 7, car: 'Dodge Viper SRT-10', preset: 'BL4' },
+  { rank: 7, name: 'Kaze', wins: 7, car: 'Mercedes-Benz CLK 500', preset: 'BL7' },
+  { rank: 8, name: 'Jewels', wins: 5, car: 'Ford Mustang GT', preset: 'BL8' },
+  { rank: 9, name: 'Earl', wins: 5, car: 'Mitsubishi Lancer Evolution VIII', preset: 'BL9' },
+  { rank: 10, name: 'Baron', wins: 5, car: 'Porsche Cayman S', preset: 'BL10' },
+  { rank: 11, name: 'Big Lou', wins: 5, car: 'Mitsubishi Eclipse GT', preset: 'BL11' },
+  { rank: 12, name: 'Izzy', wins: 4, car: 'Mazda RX-8', preset: 'BL12' },
+  { rank: 13, name: 'Vic', wins: 4, car: 'Toyota Supra', preset: 'BL13' },
+  { rank: 14, name: 'Taz', wins: 4, car: 'Lexus IS 300', preset: 'BL14' },
+  { rank: 15, name: 'Sonny', wins: 3, car: 'Volkswagen Golf GTI', preset: 'BL15' },
+];
+
+// The game's special cars. Every save holds one preset record for each, found by the hash of its name.
+export const BONUS_CARS = [
+  ...RIVALS.map((r) => ({ preset: r.preset, group: 'rivals', name: `#${r.rank} ${r.name} (${r.car})` })),
+  { preset: 'CE_GTRSTREET', group: 'blackEdition', name: 'BMW M3 GTR (Street)' },
+  { preset: 'CE_CAMARO', group: 'blackEdition', name: 'Chevrolet Camaro SS' },
+  { preset: 'CE_Corvette', group: 'blackEdition', name: 'Chevrolet Corvette C6' },
+  { preset: 'CE_C6R', group: 'blackEdition', name: 'Chevrolet Corvette C6.R' },
+  { preset: 'CE_Elise', group: 'blackEdition', name: 'Lotus Elise' },
+  { preset: 'CE_SL500', group: 'blackEdition', name: 'Mercedes-Benz SL 500' },
+  { preset: 'CE_SL65', group: 'blackEdition', name: 'Mercedes-Benz SL 65 AMG' },
+  { preset: 'CE_997S', group: 'blackEdition', name: 'Porsche 911 Carrera S' },
+  { preset: 'CE_GT2', group: 'blackEdition', name: 'Porsche 911 GT2' },
+  { preset: 'CE_Supra', group: 'blackEdition', name: 'Toyota Supra' },
+  { preset: 'BONUS_C6R', group: 'bonus', name: 'Chevrolet Corvette C6.R' },
+  { preset: 'BONUS_SL65', group: 'bonus', name: 'Mercedes-Benz SL 65 AMG' },
+  { preset: 'BONUS_GT2', group: 'bonus', name: 'Porsche 911 GT2' },
+  { preset: 'CastrolGT', group: 'special', name: 'Castrol Ford GT' },
+  { preset: 'M3GTRCAREERSTART', group: 'special', name: 'BMW M3 GTR (Prologue)' },
 ];
 
 const CURRENT_CAR = 0x4034;
@@ -43,18 +63,38 @@ const UNLOCK_QUICK_RACE = 4;
 const PROFILE_NAME = 0x5a31;
 const PROFILE_NAME_SIZE = 32;
 
+// Car database: car records, then customizations (parts and upgrades), then career records (bounty, strikes).
 const CAR_DB = 0x5bc5;
 const CAR_SLOTS = 200;
 const CAR_SIZE = 0x14;
+const CAR_FE_KEY = 4;
+const CAR_VEHICLE_KEY = 8;
 const CAR_FILTER = 12;
+const CAR_CUSTOM_INDEX = 16;
 const CAR_CAREER_INDEX = 17;
 const FILTER_CAREER = 2;
+const FILTER_NEW_CAREER_CAR = 0xf0002;
+const FILTER_PINK_SLIP = 0x40;
 const INVALID_HANDLE = 0xffffffff;
-const CAREER_TABLE = 0xfa0 + 75 * 0x198;
+const INVALID_INDEX = 0xff;
+const CUSTOM_TABLE = 0xfa0;
+const CUSTOM_COUNT = 75;
+const CUSTOM_SIZE = 0x198;
+const CUSTOM_PARTS_SIZE = 139 * 2;
+const CUSTOM_UPGRADES = 0x118;
+const CUSTOM_UPGRADES_SIZE = 0x20;
+const CUSTOM_INDEX = 0x194;
+const CAREER_TABLE = CUSTOM_TABLE + CUSTOM_COUNT * CUSTOM_SIZE;
 const CAREER_COUNT = 25;
 const CAREER_SIZE = 0x38;
+const CAREER_STRIKES = 2;
 const CAREER_BOUNTY = 0x10;
-const SOLD_BOUNTY = CAR_DB + CAREER_TABLE + CAREER_COUNT * CAREER_SIZE;
+const DEFAULT_STRIKES = 3;
+
+const carAt = (slot) => CAR_DB + slot * CAR_SIZE;
+const customAt = (index) => CAR_DB + CUSTOM_TABLE + index * CUSTOM_SIZE;
+const careerAt = (index) => CAR_DB + CAREER_TABLE + index * CAREER_SIZE;
+const SOLD_BOUNTY = careerAt(CAREER_COUNT);
 
 const CAREER_STARTED = 1 << 0;
 const HAS_RAP_SHEET = 1 << 4;
@@ -96,6 +136,15 @@ const TRAP_COMPLETED = 4;
 const MAX_BINS = 32;
 
 const align = (at) => (((at - GAMEPLAY) + 15) & ~15) + GAMEPLAY;
+
+// Preset records are keyed by this hash of the upper-case preset name.
+function presetHash(name) {
+  let hash = 0xffffffff;
+  for (const ch of name.toUpperCase()) {
+    hash = (Math.imul(hash, 33) + ch.charCodeAt(0)) >>> 0;
+  }
+  return hash;
+}
 
 export class SaveGame {
   constructor(bytes) {
@@ -165,11 +214,11 @@ export class SaveGame {
   careerCars() {
     const cars = [];
     for (let slot = 0; slot < CAR_SLOTS; slot++) {
-      const at = CAR_DB + slot * CAR_SIZE;
+      const at = carAt(slot);
       const handle = this.u32(at);
       const career = this.bytes[at + CAR_CAREER_INDEX];
       if (handle !== INVALID_HANDLE && (this.u32(at + CAR_FILTER) & FILTER_CAREER) && career < CAREER_COUNT) {
-        cars.push({ handle, bounty: CAR_DB + CAREER_TABLE + career * CAREER_SIZE + CAREER_BOUNTY });
+        cars.push({ handle, bounty: careerAt(career) + CAREER_BOUNTY });
       }
     }
     return cars;
@@ -200,6 +249,68 @@ export class SaveGame {
     if (delta < 0) {
       this.u32(SOLD_BOUNTY, this.u32(SOLD_BOUNTY) - Math.min(-delta, this.u32(SOLD_BOUNTY)));
     }
+  }
+
+  get canAddCars() {
+    return (this.flags & CAREER_STARTED) !== 0;
+  }
+
+  // A career car takes a free car record, a free customization and a free career record.
+  freeRecords() {
+    const free = (count, isFree) => Array.from({ length: count }, (_, i) => i).filter(isFree);
+    return {
+      cars: free(CAR_SLOTS, (slot) => this.u32(carAt(slot)) === INVALID_HANDLE),
+      customs: free(CUSTOM_COUNT, (index) => this.bytes[customAt(index) + CUSTOM_INDEX] === INVALID_INDEX),
+      careers: free(CAREER_COUNT, (index) => this.bytes[careerAt(index)] === INVALID_INDEX),
+    };
+  }
+
+  get freeGarageSlots() {
+    const { cars, customs, careers } = this.freeRecords();
+    return this.canAddCars ? Math.min(cars.length, customs.length, careers.length) : 0;
+  }
+
+  presetRecord(preset) {
+    const hash = presetHash(preset);
+    for (let slot = 0; slot < CAR_SLOTS; slot++) {
+      const at = carAt(slot);
+      const custom = this.bytes[at + CAR_CUSTOM_INDEX];
+      if (this.u32(at) === hash && custom < CUSTOM_COUNT && this.bytes[customAt(custom) + CUSTOM_INDEX] === custom) {
+        return at;
+      }
+    }
+    return null;
+  }
+
+  bonusCars() {
+    return BONUS_CARS.filter((car) => this.presetRecord(car.preset) !== null);
+  }
+
+  // Add a copy of a preset car to the career garage, as a new pink slip car with the preset's parts and upgrades.
+  addBonusCar(preset) {
+    const source = this.presetRecord(preset);
+    const { cars: [slot], customs: [custom], careers: [career] } = this.freeRecords();
+    if (!this.canAddCars || source === null || slot === undefined || custom === undefined || career === undefined) {
+      throw new Error('There is no room in the garage for this car.');
+    }
+    const from = customAt(this.bytes[source + CAR_CUSTOM_INDEX]);
+    const to = customAt(custom);
+    this.bytes.copyWithin(to, from, from + CUSTOM_PARTS_SIZE);
+    this.bytes.fill(0, to + CUSTOM_UPGRADES, to + CUSTOM_INDEX);
+    this.bytes.copyWithin(to + CUSTOM_UPGRADES, from + CUSTOM_UPGRADES, from + CUSTOM_UPGRADES + CUSTOM_UPGRADES_SIZE);
+    this.bytes[to + CUSTOM_INDEX] = custom;
+
+    this.bytes.fill(0, careerAt(career), careerAt(career) + CAREER_SIZE);
+    this.bytes[careerAt(career)] = career;
+    this.bytes[careerAt(career) + CAREER_STRIKES] = DEFAULT_STRIKES;
+
+    const at = carAt(slot);
+    this.u32(at, slot);
+    this.u32(at + CAR_FE_KEY, this.u32(source + CAR_FE_KEY));
+    this.u32(at + CAR_VEHICLE_KEY, this.u32(source + CAR_VEHICLE_KEY));
+    this.u32(at + CAR_FILTER, FILTER_NEW_CAREER_CAR | FILTER_PINK_SLIP);
+    this.bytes[at + CAR_CUSTOM_INDEX] = custom;
+    this.bytes[at + CAR_CAREER_INDEX] = career;
   }
 
   readRaces() {
