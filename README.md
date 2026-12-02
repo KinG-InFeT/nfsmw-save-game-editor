@@ -47,3 +47,7 @@ The editor never marks the final race against Razor (`1.2.3`) or the final pursu
 ## Credits
 
 Save layout, checksums and career rules are ported from [MW-Save-Editor](https://github.com/eatincrispies/MW-Save-Editor) by eatincrispies, under the MIT License (see `public/THIRD_PARTY_NOTICES.txt`).
+
+## License
+
+MIT License, see `LICENSE`. The ported save-format code keeps its own MIT notice in `public/THIRD_PARTY_NOTICES.txt`.
